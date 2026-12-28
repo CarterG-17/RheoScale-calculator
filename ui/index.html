@@ -1,0 +1,637 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>RheoScale Explorer</title>
+  <style>
+    :root { color-scheme: light; --ink:#132b2c; --dim:#536668; --line:#d9e4df; --accent:#006652; --current:#007d65; --reference:#a1b9b1; }
+    * { box-sizing:border-box; }
+    body { margin:0; background:#f2f6f4; color:var(--ink); font: 15px/1.5 system-ui,sans-serif; }
+    header { background:#102f2d; color:#fff; padding:24px max(24px,calc((100vw - 1216px)/2)); }
+    h1,h2,h3,p { margin:0; }
+    h1 { font-size:27px; letter-spacing:-.035em; }
+    h2 { font-size:19px; letter-spacing:-.02em; }
+    h3 { font-size:16px; }
+    main { max-width:1264px; margin:auto; padding:24px; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:20px; align-items:start; }
+    section,aside { background:#fff; border:1px solid var(--line); border-radius:14px; padding:20px; }
+    aside, .settings { display:grid; gap:12px; min-width:0; overflow-wrap:anywhere; }
+    .content { grid-column:1/-1; display:grid; gap:16px; min-width:0; }
+    label { display:block; font-weight:600; }
+    input,select,button { font:inherit; }
+    input[type=file] { width:100%; font-size:13px; margin-top:4px; }
+    input[type=number],input[type=text],select { width:100%; padding:6px 9px; border:1px solid var(--line); border-radius:6px; }
+    .decimal-stepper { display:grid; grid-template-columns:minmax(0,1fr) 30px; }
+    .decimal-stepper input { appearance:textfield; border-radius:6px 0 0 6px; }
+    .decimal-stepper input::-webkit-inner-spin-button,
+    .decimal-stepper input::-webkit-outer-spin-button { appearance:none; margin:0; }
+    .decimal-stepper .ticks { display:grid; }
+    .decimal-stepper button { padding:0; border-left:0; font-size:10px; line-height:1; }
+    .decimal-stepper button:first-child { border-radius:0 6px 0 0; }
+    .decimal-stepper button:last-child { border-radius:0 0 6px 0; border-top:0; }
+    details summary { cursor:pointer; font-weight:650; }
+    details label { margin-top:8px; }
+    input[type=range] { width:100%; accent-color:var(--accent); }
+    button { cursor:pointer; border:1px solid var(--line); border-radius:8px; padding:8px 12px; background:#fff; color:var(--accent); font-weight:650; }
+    button.primary { background:var(--accent); color:white; border-color:var(--accent); }
+    button:disabled { opacity:.54; cursor:default; }
+    button:focus-visible, input:focus-visible, select:focus-visible { outline:2px solid var(--current); outline-offset:2px; }
+    .dim, small { color:var(--dim); }
+    .status { min-height:22px; font-size:14px; }
+    .error { color:#9b251e; }
+    .section-head { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px 14px; }
+    .stats { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin:12px 0 16px; }
+    .stat { border:1px solid var(--line); border-radius:8px; padding:9px 12px; font-size:13px; color:var(--dim); }
+    .stat strong { display:block; color:var(--ink); font-size:23px; }
+    .pies { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; }
+    .pie-panel { text-align:center; padding:12px; border:1px solid var(--line); border-radius:10px; overflow-wrap:anywhere; }
+    .pie { aspect-ratio:1; width:min(100%,175px); border-radius:50%; background:#eef4f1; margin:12px auto 2px; }
+    .swatch { width:12px; height:12px; display:inline-block; vertical-align:baseline; margin-right:7px; border:1px solid #0002; border-radius:2px; }
+    .table-wrap { overflow:auto; max-height:410px; margin-top:10px; }
+    table { width:100%; border-collapse:collapse; white-space:nowrap; font-size:14px; }
+    th,td { padding:7px 9px; text-align:left; border-bottom:1px solid var(--line); }
+    th { position:sticky; top:0; background:#eef4f1; }
+    td button { padding:2px 7px; }
+    .histogram { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr)); gap:14px; margin-top:14px; }
+    .histogram img { display:block; width:100%; height:auto; }
+    [hidden] { display:none !important; }
+    .comparison-toggle { grid-column:1/-1; cursor:pointer; width:fit-content; }
+    .comparison-toggle input { accent-color:var(--accent); }
+    main.single > aside { grid-column:1/-1; }
+    main.single .stats, main.single .pies { grid-template-columns:1fr; }
+    main.single .stat:not(:first-child), main.single #pin,
+    main.single tr > :nth-child(n+3) { display:none; }
+    @media(min-width:761px) {
+      main.single { grid-template-columns:minmax(290px, 1fr) minmax(0, 2fr); }
+      main.single > aside { grid-column:1; }
+      main.single .content { grid-column:2; }
+    }
+    @media(max-width:760px) { main { grid-template-columns:1fr; padding:12px; } header { padding:15px; } section,aside { padding:14px; } }
+  </style>
+</head>
+<body>
+  <header><h1>RheoScale Explorer</h1></header>
+  <main class="single">
+    <label class="comparison-toggle"><input id="showComparison" type="checkbox" aria-controls="comparisonPanel"> Compare to other parameters</label>
+    <aside aria-label="Reference">
+      <h2>Reference</h2>
+      <label>Raw data CSV<input id="csv" type="file" accept=".csv,.tsv,text/csv"></label>
+      <details>
+        <summary>Example dataset</summary>
+        <button id="plpro">Load PLpro example</button>
+      </details>
+      <div class="settings" id="referenceSettings"></div>
+    </aside>
+    <aside id="comparisonPanel" aria-label="Comparison" hidden>
+      <h2>Comparison</h2>
+      <label>Comparison CSV <small>(optional)</small><input id="comparisonCsv" type="file" accept=".csv,.tsv,text/csv"></label>
+      <div class="section-head">
+        <button id="copySettings" disabled>Copy reference settings</button>
+        <button id="clearComparison" hidden>Use reference CSV</button>
+      </div>
+      <div class="settings" id="comparisonSettings"></div>
+    </aside>
+    <template id="settingsTemplate">
+      <label>Replay JSON <small>(optional)</small><input id="replay" type="file" accept=".json,application/json"></label>
+      <p id="dataset" class="dim"></p>
+      <label><input id="excludeMissing" type="checkbox"> Exclude rows with missing functional values</label>
+      <div>
+        <label for="bins">Bins <small>(blank to infer)</small></label>
+        <input id="bins" type="number" min="2" max="20" step="1">
+        <input id="binsSlider" type="range" min="2" max="20" aria-label="Number of bins">
+      </div>
+      <details>
+        <summary>Assay parameters</summary>
+        <label for="error">Error override <small>(blank to infer)</small></label>
+        <input id="error" type="number" min="0" step="any">
+        <input id="errorSlider" type="range" min="0" max="1" step="0.001" aria-label="Error override">
+        <label>Protein name<input id="protein_name" type="text" value="Uploaded dataset" required></label>
+        <label>Wild-type row label<input id="WT_name" type="text" placeholder="WT"></label>
+        <label>Wild-type value<input id="WT_val" type="number" step="any"></label>
+        <label>Wild-type error<input id="WT_error" type="number" min="0" step="any"></label>
+        <label>Minimum measurable value<input id="min_val" type="number" step="any"></label>
+        <label>Maximum measurable value<input id="max_val" type="number" step="any"></label>
+        <label>Neutral bin width<input id="neutral_binsize" type="number" min="0" step="any"></label>
+        <label>Dead extremum<select id="dead_extremum"><option value="Min">Minimum</option><option value="Max">Maximum</option></select></label>
+        <label><input id="log_scale" type="checkbox"> Convert measurements to log scale</label>
+        <label><input id="even_bins" type="checkbox" checked> Even bin widths in plots</label>
+      </details>
+      <details>
+        <summary>CSV column mapping</summary>
+        <label>Position<input id="column_position" type="text" value="Position" required></label>
+        <label>Substitution<input id="column_substitution" type="text" value="Substitution" required></label>
+        <label>Functional value<input id="column_value" type="text" value="Value" required></label>
+        <label>Error<input id="column_error" type="text" value="Error" required></label>
+      </details>
+      <button id="run" class="primary" disabled>Run analysis</button>
+      <p id="status" class="status dim" role="status" aria-live="polite"></p>
+    </template>
+    <div class="content">
+      <section id="empty"><h2>Position assignments</h2><p class="dim">Upload your raw data CSV and run an analysis to create a reference.</p></section>
+      <section id="summary" hidden>
+        <div class="section-head">
+          <h2>Assignment distribution</h2>
+          <button id="pin">Use comparison as reference</button>
+          <button id="export" class="primary">Download ZIP</button>
+        </div>
+        <p id="exportStatus" role="status" class="dim"></p>
+        <div class="stats" id="stats"></div>
+        <div class="pies" id="distribution"></div>
+        <div class="table-wrap"><table><thead><tr><th>Assignment</th><th>Reference</th><th>Comparison</th><th>Change</th></tr></thead><tbody id="distributionCounts"></tbody></table></div>
+      </section>
+      <section id="positionsSection" hidden>
+        <div class="section-head">
+          <h2 id="positionsTitle">Positions</h2>
+          <label>Filter <select id="filter" aria-label="Position transition filter"></select></label>
+        </div>
+        <p id="coverage" class="dim"></p>
+        <p id="transitionCount" class="dim"></p>
+        <div class="table-wrap"><table><thead><tr><th>Position</th><th>Reference</th><th>Comparison</th></tr></thead><tbody id="positions"></tbody></table></div>
+      </section>
+      <section id="detail" hidden>
+        <h2 id="detailTitle"></h2>
+        <div class="table-wrap"><table><thead><tr><th>Score</th><th>Reference</th><th>Comparison</th></tr></thead><tbody id="scores"></tbody></table></div>
+        <div class="histogram" id="histograms"></div>
+      </section>
+    </div>
+  </main>
+  <script>
+    const byId = id => document.getElementById(id);
+    const showComparison = byId('showComparison');
+    showComparison.checked = false;
+    showComparison.onchange = () => {
+      document.querySelector('main').classList.toggle('single', !showComparison.checked);
+      byId('comparisonPanel').hidden = !showComparison.checked;
+      render();
+    };
+    const state = { reference: null, latest: null, colors: {} };
+    const numericFields = ['WT_val', 'WT_error', 'min_val', 'max_val', 'neutral_binsize'];
+    const textFields = ['protein_name', 'WT_name', 'dead_extremum'];
+    const flagFields = ['log_scale', 'even_bins'];
+    const columnFields = ['position', 'substitution', 'value', 'error'];
+    const extraFields = [...numericFields, ...textFields, ...flagFields, ...columnFields.map(key => 'column_' + key)];
+    const assignment = row => row ? row.assignment ?? 'No assignment' : 'Missing position';
+    const format = value => value == null ? '—' : typeof value === 'number' ? Number(value.toPrecision(8)).toString() : value;
+    const append = (parent, tag, value, className) => {
+      const element = document.createElement(tag);
+      if (value != null) element.textContent = value;
+      if (className) element.className = className;
+      parent.append(element);
+      return element;
+    };
+    async function getJSON(path, options) {
+      const response = await fetch(path, options);
+      if (!(response.headers.get('Content-Type') || '').includes('application/json')) {
+        throw new Error(response.status === 413 ? 'The upload is too large.' : `Server error (${response.status}).`);
+      }
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error);
+      return data;
+    }
+    async function ensureColors() {
+      if (!Object.keys(state.colors).length) state.colors = await getJSON('/api/colors');
+    }
+
+    function createPanel(id, title) {
+      const panel = byId(id);
+      const template = byId('settingsTemplate').content.cloneNode(true);
+      for (const element of template.querySelectorAll('[id]')) element.id = id + '-' + element.id;
+      for (const label of template.querySelectorAll('[for]')) label.htmlFor = id + '-' + label.htmlFor;
+      panel.append(template);
+      const field = name => byId(id + '-' + name);
+      const button = field('run');
+      button.textContent = 'Run ' + title;
+      let edited = false;
+      function status(text, error = false) {
+        field('status').textContent = text;
+        field('status').classList.toggle('error', error);
+      }
+      function setupInputs(config = {}) {
+        for (const key of numericFields) field(key).value = config[key] ?? '';
+        field('protein_name').value = config.protein_name ?? 'Uploaded dataset';
+        field('WT_name').value = config.WT_name ?? '';
+        field('dead_extremum').value = config.dead_extremum ?? 'Min';
+        field('log_scale').checked = config.log_scale ?? false;
+        field('even_bins').checked = config.even_bins ?? true;
+        const defaults = {position:'Position', substitution:'Substitution', value:'Value', error:'Error'};
+        for (const key of columnFields) field('column_' + key).value = config.columns?.[key] ?? defaults[key];
+        field('bins').value = config.number_of_bins ?? '';
+        field('binsSlider').value = config.number_of_bins ?? 10;
+        field('error').value = config.error_val ?? '';
+        field('errorSlider').max = Math.max(1, config.error_val ?? 0);
+        field('errorSlider').value = config.error_val ?? 0;
+      }
+      field('excludeMissing').addEventListener('change', pending);
+      for (const id of extraFields) field(id).addEventListener('input', pending);
+      for (const input of panel.querySelectorAll('input[type="number"][step="any"]')) {
+        const label = input.labels[0].textContent.trim();
+        const wrapper = document.createElement('div');
+        wrapper.className = 'decimal-stepper';
+        input.before(wrapper);
+        wrapper.append(input);
+        const ticks = append(wrapper, 'div', null, 'ticks');
+        function adjust(direction) {
+          if (input.disabled) return;
+          const current = Number.isFinite(input.valueAsNumber) ? input.valueAsNumber : 0;
+          const min = input.min === '' ? -Infinity : Number(input.min);
+          const max = input.max === '' ? Infinity : Number(input.max);
+          input.value = Number(Math.min(max, Math.max(min, current + direction * 0.1)).toPrecision(16));
+          input.dispatchEvent(new Event('input', { bubbles: true }));
+        }
+        for (const [direction, icon, action] of [[1, '▲', 'Increase'], [-1, '▼', 'Decrease']]) {
+          const button = append(ticks, 'button', icon);
+          button.type = 'button';
+          button.setAttribute('aria-label', `${action} ${label} by 0.1`);
+          button.onclick = () => adjust(direction);
+        }
+        input.addEventListener('keydown', event => {
+          if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
+          event.preventDefault();
+          adjust(event.key === 'ArrowUp' ? 1 : -1);
+        });
+      }
+      function pending() {
+        edited = true;
+        status('Settings changed. Run to apply.');
+      }
+      for (const name of ['bins', 'error']) {
+        const number = field(name);
+        const slider = field(name + 'Slider');
+        slider.addEventListener('input', () => { number.value = slider.value; pending(); });
+        number.addEventListener('input', () => {
+          if (name === 'error' && number.valueAsNumber > Number(slider.max)) slider.max = number.value;
+          if (number.value !== '') slider.value = number.value;
+          pending();
+        });
+      }
+
+      function read() {
+        for (const name of ['bins', 'error', ...extraFields]) {
+          const control = field(name);
+          if (!control.validity.valid) {
+            const panel = control.closest('details');
+            if (panel) panel.open = true;
+            control.reportValidity();
+            return;
+          }
+        }
+        const numberOrNull = id => field(id).value === '' ? null : field(id).valueAsNumber;
+        return {
+          ...Object.fromEntries(numericFields.map(key => [key, numberOrNull(key)])),
+          ...Object.fromEntries(textFields.map(key => [key, field(key).value || null])),
+          ...Object.fromEntries(flagFields.map(key => [key, field(key).checked])),
+          columns: Object.fromEntries(columnFields.map(key => [key, field('column_' + key).value])),
+          number_of_bins: numberOrNull('bins'), error_val: numberOrNull('error'),
+        };
+
+      }
+      function apply(config, exclude = false) {
+        setupInputs(config);
+        field('excludeMissing').checked = exclude;
+        field('replay').value = '';
+        edited = false;
+        status('');
+      }
+      field('replay').onchange = async event => {
+        const file = event.target.files[0];
+        if (!file) return;
+        await perform(status, async () => {
+          const config = JSON.parse(await file.text());
+          if (!config || typeof config !== 'object' || Array.isArray(config)) {
+            throw new Error('The replay JSON must be a configuration object.');
+          }
+          setupInputs(config);
+          pending();
+        });
+      };
+      return {
+        button, read, apply, status,
+        get edited() { return edited; },
+        get exclude() { return field('excludeMissing').checked; },
+        set dataset(name) { field('dataset').textContent = name; },
+      };
+    }
+
+    const reference = createPanel('referenceSettings', 'reference');
+    reference.button.before(showComparison.closest('label'));
+    const comparison = createPanel('comparisonSettings', 'comparison');
+    let primary = null;
+    let second = null;
+    let busy = false;
+
+    function updateControls() {
+      for (const control of document.querySelectorAll('aside input, aside select, aside button')) {
+        control.disabled = busy;
+      }
+      reference.button.disabled = busy || !primary;
+      comparison.button.disabled = busy || !state.reference;
+      byId('copySettings').disabled = busy || !state.reference;
+      byId('clearComparison').hidden = !second;
+      byId('pin').disabled = busy || !state.latest;
+      byId('export').disabled = busy || !state.reference;
+      reference.dataset = primary?.name ?? 'Choose a dataset to start.';
+      comparison.dataset = second?.name ?? 'Uses the completed reference dataset.';
+    }
+
+    async function perform(status, action) {
+      if (busy) return;
+      busy = true;
+      updateControls();
+      try {
+        await action();
+      } catch (error) {
+        status(error.message, true);
+      } finally {
+        busy = false;
+        updateControls();
+      }
+    }
+
+    function setReference(result) {
+      const firstRun = !state.reference;
+      state.reference = result;
+      if (firstRun && !comparison.edited && !second) comparison.apply(result.inputs, result.exclude);
+      render();
+    }
+
+    byId('plpro').onclick = () => perform(reference.status, async () => {
+      const data = await getJSON('/api/plpro');
+      await ensureColors();
+      primary = { name: 'PLpro example', frozen: true };
+      byId('csv').value = '';
+      reference.apply(data.config);
+      state.reference = null;
+      if (!second) state.latest = null;
+      setReference({ ...data.baseline, datasetName: primary.name, source: primary, inputs: data.config, exclude: false });
+      reference.status('Example reference loaded.');
+    });
+
+    function upload(id, panel, isReference) {
+      byId(id).onchange = event => {
+        const file = event.target.files[0];
+        if (!file) return;
+        perform(panel.status, async () => {
+          const csv = await file.text();
+          if (!csv.trim()) throw new Error('Choose a nonempty CSV.');
+          const source = { name: file.name, csv, frozen: false };
+          if (isReference) {
+            if (primary) panel.apply({});
+            primary = source;
+            state.reference = null;
+            if (!second) {
+              state.latest = null;
+              if (!comparison.edited) comparison.apply({});
+            }
+          } else {
+            if (second || !panel.edited) panel.apply({});
+            second = source;
+            state.latest = null;
+          }
+          render();
+          panel.status('Dataset loaded. Run to apply.');
+        });
+      };
+    }
+    upload('csv', reference, true);
+    upload('comparisonCsv', comparison, false);
+
+    function copySettings() {
+      comparison.apply(state.reference.inputs, state.reference.exclude);
+      comparison.status('Reference settings copied. Run to apply.');
+    }
+    byId('copySettings').onclick = copySettings;
+    byId('clearComparison').onclick = () => {
+      second = null;
+      byId('comparisonCsv').value = '';
+      state.latest = null;
+      if (state.reference) copySettings();
+      else comparison.apply({});
+      render();
+      updateControls();
+    };
+
+    function run(panel, source) {
+      const edits = panel.read();
+      if (!edits) return;
+      perform(panel.status, async () => {
+        panel.status('Running RheoScale?');
+        await ensureColors();
+        const result = await getJSON('/api/run', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ frozen: source.frozen, csv: source.csv, edits,
+            exclude_missing_values: panel.exclude }),
+        });
+        Object.assign(result, { datasetName: source.name, source, inputs: edits, exclude: panel.exclude });
+        if (panel === reference) setReference(result);
+        else {
+          state.latest = result;
+          render();
+        }
+        panel.status(result.excluded_missing_values
+          ? `Analysis complete. Excluded ${result.excluded_missing_values} rows with missing values.`
+          : 'Analysis complete.');
+      });
+    }
+    reference.button.onclick = () => run(reference, primary);
+    comparison.button.onclick = () => run(comparison, second ?? state.reference.source);
+    byId('pin').onclick = () => {
+      primary = state.latest.source;
+      byId('csv').value = '';
+      reference.apply(state.latest.inputs, state.latest.exclude);
+      setReference(state.latest);
+      reference.status('Comparison set as reference.');
+      updateControls();
+    };
+    updateControls();
+    function exportStatus(message, error = false) {
+      byId('exportStatus').textContent = message;
+      byId('exportStatus').classList.toggle('error', error);
+    }
+    byId('export').onclick = () => perform(exportStatus, async () => {
+      const snapshot = ({ positions, settings, datasetName, excluded_missing_values = 0 }) =>
+        ({ positions, settings, datasetName, excluded_missing_values });
+      const payload = { reference: snapshot(state.reference) };
+      if (showComparison.checked && state.latest) payload.comparison = snapshot(state.latest);
+      exportStatus('Preparing ZIP…');
+      const response = await fetch('/api/export', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload),
+      });
+      if (!response.ok) {
+        if (response.status === 413) throw new Error('These results exceed the export size limit.');
+        throw new Error((await response.json()).error);
+      }
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(await response.blob());
+      const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
+      link.download = `RheoScale_${payload.comparison ? 'comparison' : 'reference'}_${timestamp}.zip`;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+      exportStatus('');
+    });
+    const settingsLabel = result => {
+      const config = result.settings;
+      return `${config.number_of_bins} bins · error ${format(config.error_val)}`;
+    };
+    function stat(container, number, label) {
+      const box = append(container, 'div', null, 'stat');
+      append(box, 'strong', number);
+      append(box, 'span', label);
+    }
+    function assignmentColor(label) {
+      return label === 'No assignment' || label === 'unclassified'
+        ? '#a6afad' : state.colors[label[0].toUpperCase()] ?? '#a6afad';
+    }
+    function pie(title, result, counts) {
+      const panel = append(byId('distribution'), 'div', null, 'pie-panel');
+      append(panel, 'h3', title);
+      append(panel, 'p', result ? result.datasetName + ' · ' + settingsLabel(result) : 'Run analysis to compare', 'dim');
+      if (result) {
+        const measurements = Object.values(result.positions).reduce((total, row) => total + row.num_of_variants - 1, 0);
+        append(panel, 'p', `${measurements.toLocaleString()} measured substitutions`, 'dim');
+      }
+      if (result?.excluded_missing_values) append(panel, 'p', `${result.excluded_missing_values} rows excluded`, 'dim');
+      const chart = append(panel, 'div', null, 'pie');
+      chart.setAttribute('aria-hidden', 'true');
+      let edge = 0;
+      const total = counts.reduce((sum, [, count]) => sum + count, 0);
+      const segments = counts.filter(([, count]) => count).map(([label, count]) => {
+        const start = edge;
+        edge += 100 * count / total;
+        return `${assignmentColor(label)} ${start}% ${Math.min(100, edge)}%`;
+      });
+      if (segments.length) chart.style.background = `conic-gradient(${segments.join(', ')})`;
+    }
+    function rows() {
+      const old = state.reference?.positions ?? {};
+      const current = showComparison.checked ? state.latest?.positions ?? {} : {};
+      return [...new Set([...Object.keys(old), ...Object.keys(current)])]
+        .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))
+        .map(id => ({ id, before: old[id], after: current[id], from: assignment(old[id]), to: assignment(current[id]) }));
+    }
+    function render() {
+      byId('empty').hidden = !!state.reference;
+      byId('summary').hidden = !state.reference;
+      const comparing = showComparison.checked && !!state.latest;
+      byId('export').textContent = comparing ? 'Download both runs (.zip)' : 'Download reference (.zip)';
+      exportStatus('');
+      byId('positionsSection').hidden = !state.reference;
+      byId('positionsTitle').textContent = comparing ? 'Position transitions' : 'Positions';
+      byId('filter').parentElement.hidden = !comparing;
+      byId('coverage').hidden = !comparing;
+      byId('detail').hidden = true;
+      if (!state.reference) return;
+      byId('stats').replaceChildren();
+      byId('distribution').replaceChildren();
+      byId('distributionCounts').replaceChildren();
+      const beforeRows = Object.values(state.reference.positions);
+      const afterRows = comparing ? Object.values(state.latest.positions) : [];
+      const shared = state.latest ? rows().filter(row => row.before && row.after) : [];
+      const changed = shared.filter(row => row.from !== row.to);
+      stat(byId('stats'), beforeRows.length, 'Reference positions');
+      stat(byId('stats'), state.latest ? afterRows.length : '—', 'Comparison positions');
+      stat(byId('stats'), state.latest ? changed.length : '—', 'Assignment changes');
+      const labels = [...new Set([...beforeRows, ...afterRows].map(assignment))].sort();
+      const countAssignments = values => labels.map(label => [label, values.filter(row => assignment(row) === label).length]);
+      pie('Reference', state.reference, countAssignments(beforeRows));
+      if (showComparison.checked) pie('Comparison run', state.latest, countAssignments(afterRows));
+      for (const label of labels) {
+        const before = beforeRows.filter(row => assignment(row) === label).length;
+        const after = afterRows.filter(row => assignment(row) === label).length;
+        const pp = 100 * (after / Math.max(afterRows.length, 1) - before / Math.max(beforeRows.length, 1));
+        const row = append(byId('distributionCounts'), 'tr');
+        const cell = append(row, 'td');
+        append(cell, 'span', null, 'swatch').style.background = assignmentColor(label);
+        append(cell, 'span', label);
+        append(row, 'td', before);
+        append(row, 'td', state.latest ? after : '—');
+        append(row, 'td', state.latest ? `${pp > 0 ? '+' : ''}${pp.toFixed(2)} pp` : '—');
+      }
+      if (!comparing) {
+        byId('filter').replaceChildren(new Option('All positions', 'all'));
+        renderPositions();
+        return;
+      }
+      const referenceOnly = beforeRows.length - shared.length;
+      const latestOnly = afterRows.length - shared.length;
+      byId('coverage').textContent = `${shared.length} shared · ${referenceOnly} reference only · ${latestOnly} comparison only`;
+      const filter = byId('filter');
+      filter.replaceChildren(new Option('Changed assignments', 'changed'), new Option('All positions', 'all'));
+      if (referenceOnly) filter.add(new Option('Reference only', 'reference'));
+      if (latestOnly) filter.add(new Option('Comparison only', 'latest'));
+      if (!shared.length) filter.value = 'all';
+      const transitions = new Map();
+      for (const { from, to } of changed) {
+        const label = `${from} → ${to}`;
+        transitions.set(label, (transitions.get(label) ?? 0) + 1);
+      }
+      for (const [label, count] of [...transitions].sort((a, b) => b[1] - a[1])) {
+        filter.add(new Option(`${label} (${count})`, label));
+      }
+      renderPositions();
+    }
+    function renderPositions() {
+      const selected = byId('filter').value;
+      const visible = rows().filter(({ before, after, from, to }) => {
+        if (selected === 'all') return true;
+        if (selected === 'reference') return !after;
+        if (selected === 'latest') return !before;
+        if (selected === 'changed') return before && after && from !== to;
+        return `${from} → ${to}` === selected;
+      });
+      byId('detail').hidden = true;
+      byId('positions').replaceChildren();
+      byId('transitionCount').textContent = `${visible.length} positions`;
+      for (const row of visible) {
+        const tr = append(byId('positions'), 'tr');
+        append(append(tr, 'td'), 'button', row.id).onclick = () => showDetail(row);
+        append(tr, 'td', row.from);
+        append(tr, 'td', row.to);
+      }
+    }
+    byId('filter').onchange = renderPositions;
+    function showDetail({ id, before, after }) {
+      byId('detail').hidden = false;
+      byId('detailTitle').textContent = 'Position ' + id;
+      byId('scores').replaceChildren();
+      for (const [label, key] of [['Neutral', 'neutral_score'], ['Toggle', 'toggle_score'], ['Enhancing', 'enhancing_score'],
+        ['Rheostat', 'rheostat_score'], ['Weighted rheostat', 'weighted_rheostat_score'],
+        ['Average', 'average'], ['Standard deviation', 'st_dev']]) {
+        const row = append(byId('scores'), 'tr');
+        for (const value of [label, format(before?.[key]), format(after?.[key])]) append(row, 'td', value);
+      }
+      const histograms = byId('histograms');
+      histograms.replaceChildren();
+      for (const [label, result, run] of [['Reference histogram', before, state.reference], ['Comparison histogram', after, state.latest]]) {
+        if (!showComparison.checked && !result) continue;
+        const panel = append(histograms, 'div');
+        append(panel, 'h3', label);
+        if (!result?.assignment) {
+          append(panel, 'p', 'No histogram for this position.', 'dim');
+          continue;
+        }
+        loadHistogram(panel, label, id, result, run.settings);
+      }
+      byId('detail').scrollIntoView({ block: 'start', behavior: 'smooth' });
+    }
+    async function loadHistogram(panel, label, position, row, settings) {
+      const message = append(panel, 'p', 'Rendering…', 'dim');
+      try {
+        const response = await fetch('/api/plot', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ position, row, settings }),
+        });
+        if (!response.ok) throw new Error((await response.json()).error);
+        const blob = await response.blob();
+        if (!panel.isConnected) return;
+        const url = URL.createObjectURL(blob);
+        const image = append(panel, 'img');
+        image.alt = `${label} for position ${position}`;
+        image.onload = image.onerror = () => URL.revokeObjectURL(url);
+        image.src = url;
+        message.remove();
+      } catch (error) { message.textContent = error.message; }
+    }
+  </script>
+</body>
+</html>

@@ -28,10 +28,13 @@ Protein Sci. 2021 Sep;30(9):1833-1853. doi: 10.1002/pro.4136. Epub 2021 Jun 11. 
 
 ## Usage/Quick Start
 
-Rheoscale2.0 has been implemented 3 different formats. 
-1. As a Python Package (highly recommened; using pip, see below)
-2. As a Command line interface (CLI; CLI; this github site)
-3. As an Excel workbook, which can be downloaded at https://github.com/liskinsk/RheoScale-calculator
+Choose how to use RheoScale 2.0.
+
+
+1. [Python package](#python-package)
+2. [RheoScale Explorer](#rheoscale-explorer) lets you upload data, compare runs and download results in a local browser.
+2. [Command line interface](#cli-version)
+4. [Excel workbook](https://github.com/liskinsk/RheoScale-calculator)
 
 ## About the Calculations
 
@@ -113,25 +116,20 @@ python pip install rheoscale
 ```
 This installs rheoscale, making it available for use in any Python script via import rheoscale
 
-#### To install the Python version for CLI use OR in an editable  script
-Clone this repo using git (if you need to intall git on your machine go here: https://git-scm.com/)  
-then run:
-```bash 
-git clone https://github.com/CarterG-17/Rheoscale_2.0.git
+
+#### Install locally (Rheoscale explorer and CLI)
+
+Use [Git](https://git-scm.com/) to clone the repository. If you already have a checkout, open a terminal in its root folder and run only the last command.
+
+```bash
+git clone https://github.com/CarterG-17/RheoScale-calculator.git
+cd RheoScale-calculator
+python -m pip install -e .
 ```
-This will install and create a new folder named "Rheoscale_2.0" with all the files found in this repository.   
-run: 
-```bash 
-cd Rheoscale_2.0
-```
-Then you will need to install rheoscale into python using these files.  
-In the newly created "Rheoscale_2.0" folder run:
-```bash 
-python -m pip -e .
-```
-Now you should be able to use the python CLI interface or make changes to the Rheoscale calculator if you wish to, using this locally installed package.
 
 ## RheoScale_2.0 Usage
+
+
 ### Python Package
 
 ```python 
@@ -174,6 +172,49 @@ Simply put there are 2 steps to running the python rheoscale
 
 #2. Creating a Runner (RheoscaleRunner) object that ensures that all set parameters of the config make sense and then a .run() command can be run
 
+### RheoScale Explorer
+
+The Explorer requires a [local checkout](#install-locally-rheoscale-explorer-and-cli) containing `rheoscale_ui.py` and `ui/index.html`. From the repository root, run
+
+```bash
+python rheoscale_ui.py
+```
+
+Open [http://127.0.0.1:8765/](http://127.0.0.1:8765/) in your browser. Keep the terminal open while you work. If the port is busy, run `python rheoscale_ui.py --port 8766` and open the address printed in the terminal. Press Ctrl+C to stop the server.
+
+#### Run a reference
+
+1. Choose your **Raw data CSV**. Comma- and tab-separated files can have different numbers of positions and substitutions. The default columns are `Position`, `Substitution`, `Value` and `Error`. Use **CSV column mapping** if your headers differ.
+2. Optionally load a **Replay JSON** to fill in settings from a previous run. Review any populated overrides before running. Leave **Bins** or **Error override** blank to let RheoScale infer them.
+3. Expand **Assay parameters** to adjust the error override, wild-type settings, measurable range, neutral bin width, dead extremum, log scale and plot bin widths.
+4. By default, a missing functional value stops the run. Select **Exclude rows with missing functional values** to skip those rows and see how many were excluded.
+5. Select **Run reference**. Choose a position in the results to inspect its scores and RheoScale histogram.
+
+To try the optional **Load PLpro example** button, the frozen example must already be available locally in `Rheoscale_analysis/frozen_baselines/PLpro_activity/`. Your own uploads work without it.
+
+#### Compare settings or datasets
+
+Check **Compare to other parameters** above **Run reference** to show the comparison column. Each column has its own settings. Changes take effect when you run that column.
+
+- **Same data, different settings.** To test 10 bins against 9, run the reference with 10 bins. Leave **Comparison CSV** empty, select **Copy reference settings**, change the comparison to 9 bins and select **Run comparison**.
+- **Different data.** Upload a **Comparison CSV** and check its column mapping. You can load a separate replay JSON, adjust assay parameters and choose how to handle missing values independently.
+
+The two pie charts use the same assignment colors as the histograms. Review the counts and percentage-point changes, then filter the position table by assignment transition or select a position to compare its histograms side by side. RheoScale matches positions by ID. Only shared positions count toward assignment changes. Filters also show positions found in just one run.
+
+Select **Use comparison as reference** to make the completed comparison the starting point for your next run.
+
+#### Download results
+
+Choose **Download reference (.zip)** for a single run. With a completed comparison visible, choose **Download both runs (.zip)**. The archive contains the last completed results, so rerun any edited settings before downloading.
+
+Each run has its own `reference/` or `comparison/` folder with position-level scores (`*_raw_data.csv`), classifications, running configuration JSON, dataset metadata and an all-positions plot. Keep your original input file separately. Individual position histograms are available in the Explorer.
+
+A two-run ZIP also includes two files at the top level.
+
+| File | Contents |
+| --- | --- |
+| `comparison_stats.csv` | Assignment counts and percentages, percentage-point changes, position overlap and assignment changes |
+| `position_comparison.csv` | Per-position assignments, transitions, scores and differences calculated as comparison minus reference |
 
 ### CLI version
 To see the inputs of the CLI version run:
