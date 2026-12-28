@@ -208,3 +208,6 @@ __marimo__/
 
 
 *.png
+
+# Local RheoScale inputs and analysis outputs
+/Rheoscale_analysis/
