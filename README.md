@@ -28,13 +28,11 @@ Protein Sci. 2021 Sep;30(9):1833-1853. doi: 10.1002/pro.4136. Epub 2021 Jun 11. 
 
 ## Usage/Quick Start
 
-Choose how to use RheoScale 2.0.
-
-
-1. [Python package](#python-package)
+Rheoscale2.0 has been implemented 4 different formats.
+1. As a Python Package (highly recommened; using pip, see below)
 2. [RheoScale Explorer](#rheoscale-explorer) lets you upload data, compare runs and download results in a local browser.
-2. [Command line interface](#cli-version)
-4. [Excel workbook](https://github.com/liskinsk/RheoScale-calculator)
+3. As a Command line interface (CLI; CLI; this github site)
+4. As an Excel workbook, which can be downloaded at https://github.com/liskinsk/RheoScale-calculator
 
 ## About the Calculations
 
